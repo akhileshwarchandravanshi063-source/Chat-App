@@ -24,6 +24,10 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    // when the user's last open connection closed; unset if never connected
+    lastSeen: {
+      type: Date,
+    },
   },
   { timestamps: true }
 );

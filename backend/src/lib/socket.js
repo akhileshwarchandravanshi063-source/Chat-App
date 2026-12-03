@@ -76,11 +76,27 @@ io.on("connection", (socket) => {
   // io.emit() is used to send events to all the connected clients
   io.emit("getOnlineUsers", getOnlineUserIds());
 
-  socket.on("disconnect", () => {
+  socket.on("disconnect", async () => {
     const sockets = userSocketMap.get(userId);
     sockets?.delete(socket.id);
-    if (sockets && sockets.size === 0) userSocketMap.delete(userId);
+
+    // closing one of several tabs doesn't make the user offline
+    const wentOffline = !!sockets && sockets.size === 0;
+    if (!wentOffline) return;
+
+    userSocketMap.delete(userId);
+
+    // send last seen before the online list, so clients never show
+    // "offline" next to an outdated last-seen time
+    const lastSeen = new Date();
+    io.emit("userLastSeen", { userId, lastSeen });
     io.emit("getOnlineUsers", getOnlineUserIds());
+
+    try {
+      await User.updateOne({ _id: userId }, { lastSeen });
+    } catch (error) {
+      console.error("Failed to save lastSeen:", error.message);
+    }
   });
 });
 

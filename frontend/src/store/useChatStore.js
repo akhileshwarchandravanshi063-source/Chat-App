@@ -75,6 +75,27 @@ export const useChatStore = create((set, get) => ({
     socket?.off("newMessage");
   },
 
+  // keep lastSeen current in the contact list and the open chat without refetching
+  subscribeToPresence: () => {
+    const socket = useAuthStore.getState().socket;
+    if (!socket) return;
+
+    socket.off("userLastSeen");
+    socket.on("userLastSeen", ({ userId, lastSeen }) => {
+      set((state) => ({
+        users: state.users.map((user) => (user._id === userId ? { ...user, lastSeen } : user)),
+        selectedUser:
+          state.selectedUser?._id === userId
+            ? { ...state.selectedUser, lastSeen }
+            : state.selectedUser,
+      }));
+    });
+  },
+
+  unsubscribeFromPresence: () => {
+    useAuthStore.getState().socket?.off("userLastSeen");
+  },
+
   setSelectedUser: (selectedUser) => set({ selectedUser }),
 
   reset: () => set({ messages: [], users: [], selectedUser: null }),
