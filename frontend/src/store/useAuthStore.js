@@ -97,6 +97,11 @@ export const useAuthStore = create((set, get) => ({
     // so credentials must be sent with the handshake
     const socket = io(BASE_URL, {
       withCredentials: true,
+      // connect over WebSocket first: if a tab closes while still on HTTP
+      // long-polling, the server only notices after the ping timeout and the
+      // user stays "online" until then. Polling remains as a fallback.
+      transports: ["websocket", "polling"],
+      tryAllTransports: true,
     });
 
     set({ socket });

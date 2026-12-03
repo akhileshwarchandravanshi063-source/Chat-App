@@ -12,6 +12,10 @@ const io = new Server(server, {
     origin: ["http://localhost:5173"],
     credentials: true,
   },
+  // detect dropped connections (closed laptop, lost network) within ~15s
+  // instead of the default ~45s, so online status stays accurate
+  pingInterval: 10000,
+  pingTimeout: 5000,
 });
 
 // used to store online users: { userId: Set<socketId> }

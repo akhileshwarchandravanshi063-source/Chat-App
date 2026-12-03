@@ -3,6 +3,10 @@ import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import { connectDB } from "../lib/db.js";
 import User from "../models/user.model.js";
+import Message from "../models/message.model.js";
+
+// emails used by earlier versions of this seed, removed on --reset
+const LEGACY_SEED_EMAILS = ["amelia@gmail.com.com"];
 
 const seedUsers = [
   // Female Users
@@ -112,6 +116,19 @@ const seedDatabase = async () => {
         password: await bcrypt.hash(user.password, salt),
       }))
     );
+
+    // `npm run seed -- --reset` deletes the seed users (and their messages) first,
+    // so they are recreated from scratch. Other users are never touched.
+    if (process.argv.includes("--reset")) {
+      const emails = [...seedUsers.map((u) => u.email), ...LEGACY_SEED_EMAILS];
+      const oldUsers = await User.find({ email: { $in: emails } }).select("_id");
+      const ids = oldUsers.map((u) => u._id);
+      const { deletedCount: deletedMessages } = await Message.deleteMany({
+        $or: [{ senderId: { $in: ids } }, { receiverId: { $in: ids } }],
+      });
+      const { deletedCount: deletedUsers } = await User.deleteMany({ _id: { $in: ids } });
+      console.log(`Reset: deleted ${deletedUsers} seed users and ${deletedMessages} messages`);
+    }
 
     // skip users that already exist so the script can be re-run safely
     const existing = await User.find({ email: { $in: users.map((u) => u.email) } }).select("email");
