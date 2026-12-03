@@ -1,72 +1,86 @@
+import mongoose from "mongoose";
 import User from "../models/user.model.js";
+import Message from "../models/message.model.js";
 
-export const getSidebar = async (req, res) => {
-    try {
-        const loggeduserId = req.user._id;
-        const filteredUser = await User.find({ _id: { $ne: loggeduserId } }).select("-password");
+import cloudinary from "../lib/cloudinary.js";
+import { emitToUser } from "../lib/socket.js";
 
-        res.status(200).json(filteredUser);
-    } catch (error) {
-        console.log("Error in getSidebar controller", error.message);
-        res.status(500).json({ message: "Internal server error" });
-    }
+export const getUsersForSidebar = async (req, res) => {
+  try {
+    const loggedInUserId = req.user._id;
+    const filteredUsers = await User.find({ _id: { $ne: loggedInUserId } }).select("-password");
+
+    res.status(200).json(filteredUsers);
+  } catch (error) {
+    console.error("Error in getUsersForSidebar: ", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
 };
 
-export const getMessage = async (req, res) => {
-    try {
+export const getMessages = async (req, res) => {
+  try {
+    const { id: userToChatId } = req.params;
+    const myId = req.user._id;
 
-        const { id: usertochatId } = req.params;
-        const senderId = req.user._id;
-
-        const message = await User.find({
-            $or: [
-                { senderId: senderId, receiverId: usertochatId },
-                { senderId: usertochatId, receiverId: senderId }
-            ]
-        })
-
-        res.status(200).json(message);
-
-
-    } catch (error) {
-        console.log("Error in getMessage controller", error.message);
-        res.status(500).json({ message: "Internal server error" });
+    if (!mongoose.isValidObjectId(userToChatId)) {
+      return res.status(400).json({ message: "Invalid user id" });
     }
+
+    const messages = await Message.find({
+      $or: [
+        { senderId: myId, receiverId: userToChatId },
+        { senderId: userToChatId, receiverId: myId },
+      ],
+    }).sort({ createdAt: 1 });
+
+    res.status(200).json(messages);
+  } catch (error) {
+    console.log("Error in getMessages controller: ", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
 };
 
 export const sendMessage = async (req, res) => {
-    try {
+  try {
+    const { text, image } = req.body;
+    const { id: receiverId } = req.params;
+    const senderId = req.user._id;
 
-        const { text, image } = req.body;
-        const senderId = req.user._id;
-        const receiverId = req.params.id;
-
-        let imageUrl;
-        if (image) {
-            const uploadedResponse = await cloudinary.upload(image);
-            imageUrl = uploadedResponse.secure_url;
-        }
-
-        const newMessage = new Message({
-            senderId: senderId,
-            receiverId: receiverId,
-            text: text,
-            image: imageUrl
-        });
-        await newMessage.save();
-
-        // todo: realtime update functionality => sockect.io
-        res.status(200).json(newMessage);
-
-    } catch (error) {
-        console.log("Error in sendMessage controller", error.message);
-        res.status(500).json({ message: "Internal server error" });
+    if (!mongoose.isValidObjectId(receiverId)) {
+      return res.status(400).json({ message: "Invalid user id" });
     }
+
+    const trimmedText = typeof text === "string" ? text.trim() : "";
+    if (!trimmedText && !image) {
+      return res.status(400).json({ message: "Message must contain text or an image" });
+    }
+
+    const receiverExists = await User.exists({ _id: receiverId });
+    if (!receiverExists) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    let imageUrl;
+    if (image) {
+      // Upload base64 image to cloudinary
+      const uploadResponse = await cloudinary.uploader.upload(image);
+      imageUrl = uploadResponse.secure_url;
+    }
+
+    const newMessage = new Message({
+      senderId,
+      receiverId,
+      text: trimmedText || undefined,
+      image: imageUrl,
+    });
+
+    await newMessage.save();
+
+    emitToUser(receiverId, "newMessage", newMessage);
+
+    res.status(201).json(newMessage);
+  } catch (error) {
+    console.log("Error in sendMessage controller: ", error.message);
+    res.status(500).json({ message: "Internal server error" });
+  }
 };
-
-
-
-
-
-
-

@@ -1,39 +1,32 @@
 import mongoose from "mongoose";
 
-const userSchema = new mongoose.Schema({
-
-    email : {
-        type: String,
-        required: true,
-        unique: true,
+const userSchema = new mongoose.Schema(
+  {
+    email: {
+      type: String,
+      required: true,
+      unique: true,
+      lowercase: true,
+      trim: true,
     },
-
-    fullName : {
-        type: String,
-        required: true,
-
+    fullName: {
+      type: String,
+      required: true,
+      trim: true,
     },
-
-    password : {
-        type: String,
-        required: true,
-        minlength: 6,
+    password: {
+      type: String,
+      required: true,
+      minlength: 6,
     },
-
-    profileImage : {
-        type: String,
-        default: "",
+    // must match the name used by the controllers and the frontend
+    profilePic: {
+      type: String,
+      default: "",
     },
-
-
-},
-{ timestamps: true }
+  },
+  { timestamps: true }
 );
 
 const User = mongoose.model("User", userSchema);
-
-
-export default User;              
-
-
-
+export default User;

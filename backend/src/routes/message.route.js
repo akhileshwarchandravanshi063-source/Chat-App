@@ -1,17 +1,12 @@
 import express from "express";
-import { sendMessage, getMessage, getSidebar } from "../controllers/message.controllers.js";
 import { protectRoute } from "../middleware/auth.middleware.js";
+import { getMessages, getUsersForSidebar, sendMessage } from "../controllers/message.controllers.js";
 
 const router = express.Router();
 
-router.get("/get-sidebar", protectRoute, getSidebar);
+router.get("/users", protectRoute, getUsersForSidebar);
+router.get("/:id", protectRoute, getMessages);
 
-router.get("/:id", protectRoute, getMessage);
-
-router.post("/send-message", protectRoute, sendMessage);
-
-
-
+router.post("/send/:id", protectRoute, sendMessage);
 
 export default router;
-
