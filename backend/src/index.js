@@ -12,7 +12,8 @@ import messageRoutes from "./routes/message.route.js";
 import { app, server } from "./lib/socket.js";
 
 const PORT = process.env.PORT || 5001;
-const __dirname = path.resolve();
+// backend/ folder, independent of the directory the server is started from
+const __dirname = path.resolve(import.meta.dirname, "..");
 
 // Images are sent as base64 strings, which easily exceed the 100kb default limit
 app.use(express.json({ limit: "10mb" }));
